@@ -20,7 +20,7 @@ from .torrent_service import (
 )
 from .audiobookbay import search_audiobook, search_ebook, get_jackett_indexers
 from .beetsapi import autoimport
-from .constants import BEETS_ERROR_LABEL, TRANSMISSION_URL, TRANSMISSION_USER, TRANSMISSION_PASS, DECYPHARR_URL, DECYPHARR_API_KEY, QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD, TORRENT_CLIENT_TYPE, SESSION_KEY, TITLE, AUTH_MODE, GOODREADS_ENABLED, EBOOK_ENABLED, EBOOK_JACKETT_INDEXER, EBOOK_LABEL
+from .constants import BEETS_ERROR_LABEL, TRANSMISSION_URL, TRANSMISSION_USER, TRANSMISSION_PASS, DECYPHARR_URL, DECYPHARR_API_KEY, QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD, TORRENT_CLIENT_TYPE, SESSION_KEY, TITLE, AUTH_MODE, GOODREADS_ENABLED, EBOOK_ENABLED, EBOOK_JACKETT_INDEXER, EBOOK_LABEL, MANUAL_ADD_ENABLED
 from .db import select_candidate
 from .utils import custom_logger
 from .goodreads import poll_and_download, poll_and_download_single_user, validate_goodreads_config, download_best_match
@@ -193,6 +193,10 @@ def get_torrent_client_type():
 @app.get("/goodreads-enabled")
 def get_goodreads_enabled():
     return {"enabled": GOODREADS_ENABLED}
+
+@app.get("/manual-add-enabled")
+def get_manual_add_enabled():
+    return {"enabled": MANUAL_ADD_ENABLED}
 
 @app.get("/role")
 def role(request: Request, user: User = Depends(authenticate)):

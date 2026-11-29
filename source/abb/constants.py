@@ -46,3 +46,6 @@ EBOOK_LABEL = get_effective_config("ebook_label")
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://192.168.1.199:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:14b")
+
+# Manual add: on by default; set DISABLE_MANUAL_ADD=true to hide the button
+MANUAL_ADD_ENABLED = os.getenv("DISABLE_MANUAL_ADD", "").lower() not in ("true", "1", "yes")
