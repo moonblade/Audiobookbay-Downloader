@@ -22,7 +22,11 @@ def get_jackett_indexers(api_url: Optional[str] = None, api_key: Optional[str] =
     """Return list of configured Jackett indexer names."""
     url = api_url or JACKETT_API_URL
     key = api_key or JACKETT_API_KEY
-    torznab_url = str(url).rstrip("/").replace("/api/v2.0/indexers/all/results", "") + "/api/v2.0/indexers/all/results/torznab/api"
+    # Derive Jackett base URL regardless of which indexer path is configured
+    # e.g. .../indexers/audiobookbay/results or .../indexers/all/results both work
+    import re
+    base = re.sub(r'/api/v2\.0/indexers/.*', '', str(url).rstrip('/'))
+    torznab_url = base + "/api/v2.0/indexers/all/results/torznab/api"
     params = {
         "apikey": key,
         "t": "indexers",

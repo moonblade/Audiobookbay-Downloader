@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional, List
 
-from fastapi import FastAPI, Query, HTTPException, Depends, status as httpstatus, Request
+from fastapi import FastAPI, Query, HTTPException, Depends, status as httpstatus, Request, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
@@ -285,6 +285,35 @@ def _try_add_ebook_companion(query: str, user: User) -> None:
     except Exception as e:
         logger.error(f"Ebook companion failed for '{query}': {e}")
 
+
+@app.post("/add-torrent-file")
+async def add_torrent_file(
+    file: UploadFile = File(...),
+    user: User = Depends(authenticate)
+):
+    """Add a torrent from an uploaded .torrent file."""
+    try:
+        import tempfile, os
+        content = await file.read()
+        if not content:
+            raise HTTPException(status_code=400, detail="Empty file")
+        # Write to temp file and pass path to torrent client
+        with tempfile.NamedTemporaryFile(suffix=".torrent", delete=False) as tmp:
+            tmp.write(content)
+            tmp_path = tmp.name
+        try:
+            success = add_torrent(tmp_path, user)
+        finally:
+            os.unlink(tmp_path)
+        if success:
+            return {"status": "ok", "message": "Torrent added successfully"}
+        else:
+            raise HTTPException(status_code=500, detail="Failed to add torrent")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Add torrent file failed: {e}")
+        raise HTTPException(status_code=500, detail="Add failed")
 
 @app.post("/add")
 def add(

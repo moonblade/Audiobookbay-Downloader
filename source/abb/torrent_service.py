@@ -28,13 +28,15 @@ class TorrentService:
             return []
 
     def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None) -> bool:
-        """Add torrent from URL/magnet link. Category is optional (qBittorrent only)."""
+        """Add torrent from URL/magnet link/local file path. Category is optional (qBittorrent only)."""
         try:
             if label is None:
                 label = LABEL
 
-            # Convert to magnet if needed
-            torrent_url = get_jackett_magnet(torrent_url)
+            # Only resolve magnet/redirect for remote URLs — not local file paths
+            import os
+            if not os.path.isfile(torrent_url):
+                torrent_url = get_jackett_magnet(torrent_url)
             return self.client.add_torrent(torrent_url, user, label, category)
         except Exception as e:
             logger.error(f"Error adding torrent: {e}")

@@ -76,6 +76,7 @@
     manualAddEnabled: false,
     showManualAddModal: false,
     manualAddInput: '',
+    manualAddFile: null,
     manualAddLoading: false,
     manualAddError: '',
     manualAddSuccess: '',
@@ -278,8 +279,17 @@
                 return response.json();
             })
             .then(data => {
+                // Only update if we got a non-empty array; empty could be a transient blip
                 if (Array.isArray(data) && data.length > 0) {
                     this.torrentStatus = data;
+                    this.torrentStatusLoaded = true;
+                } else if (Array.isArray(data) && data.length === 0 && this.torrentStatusLoaded) {
+                    // Got a genuine empty list after we've seen data before — keep old data shown
+                    // but don't update (avoids flashing empty on transient Transmission errors)
+                } else if (Array.isArray(data) && data.length === 0 && !this.torrentStatusLoaded) {
+                    // First load, truly empty
+                    this.torrentStatus = [];
+                    this.torrentStatusLoaded = true;
                 }
             })
             .catch(error => {
@@ -287,12 +297,13 @@
             })
             .finally(() => {
                 this.loadingTorrentStatus = false;
-                if (this.activeTab === 'status') {
-                    setTimeout(() => this.getTorrentStatus(), this.refreshInterval);
-                }
+                // Always keep polling regardless of active tab (slower when in background)
+                const interval = this.activeTab === 'status' ? this.refreshInterval : 30000;
+                setTimeout(() => this.getTorrentStatus(), interval);
             });
     },
     activeTab: 'search',
+    torrentStatusLoaded: false,
     query: '',
     results: [],
     loadingSearch: false,
@@ -387,20 +398,30 @@
 
     async manualAdd() {
         const input = this.manualAddInput.trim();
-        if (!input) return;
+        const file = this.manualAddFile;
+        if (!input && !file) return;
         this.manualAddLoading = true;
         this.manualAddError = '';
         this.manualAddSuccess = '';
         try {
-            const response = await fetch('/add', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ url: input, query: null })
-            });
+            let response;
+            if (file) {
+                const fd = new FormData();
+                fd.append('file', file);
+                response = await fetch('/add-torrent-file', { method: 'POST', body: fd });
+            } else {
+                response = await fetch('/add', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ url: input, query: null })
+                });
+            }
             const data = await response.json();
-            if (data.status !== 'ok') throw new Error(data.message || 'Error adding torrent');
+            if (data.status !== 'ok') throw new Error(data.detail || data.message || 'Error adding torrent');
             this.manualAddSuccess = 'Torrent added successfully!';
             this.manualAddInput = '';
+            this.manualAddFile = null;
+            this.$refs.torrentFileInput && (this.$refs.torrentFileInput.value = '');
         } catch (error) {
             this.manualAddError = error.message;
         } finally {
@@ -410,6 +431,7 @@
 
     openManualAddModal() {
         this.manualAddInput = '';
+        this.manualAddFile = null;
         this.manualAddError = '';
         this.manualAddSuccess = '';
         this.showManualAddModal = true;
@@ -418,6 +440,7 @@
     closeManualAddModal() {
         this.showManualAddModal = false;
         this.manualAddInput = '';
+        this.manualAddFile = null;
         this.manualAddError = '';
         this.manualAddSuccess = '';
     },
@@ -787,20 +810,36 @@
         <div class="fixed inset-0 bg-gray-800 bg-opacity-75 flex justify-center items-center z-50 p-4" @click.self="closeManualAddModal()">
             <div class="bg-gray-700 p-6 rounded-lg w-full max-w-lg">
                 <h3 class="text-xl font-bold mb-4">Add Torrent Manually</h3>
-                <p class="text-sm text-gray-400 mb-4">Paste a magnet link or a .torrent file URL. It will be added with the same label/tags as a normal audiobook download.</p>
+                <p class="text-sm text-gray-400 mb-4">Paste a magnet link <strong>or</strong> upload a .torrent file. Added with the same label/tags as a normal audiobook download.</p>
+
                 <div class="mb-4">
-                    <label class="block text-sm text-gray-400 mb-1">Magnet link or torrent URL</label>
+                    <label class="block text-sm text-gray-400 mb-1">Magnet link</label>
                     <input type="text"
                            x-model="manualAddInput"
+                           :disabled="!!manualAddFile"
                            @keyup.enter="manualAdd()"
-                           class="w-full p-2 rounded bg-gray-600 text-white font-mono text-sm"
-                           placeholder="magnet:?xt=urn:btih:... or https://...">
+                           class="w-full p-2 rounded bg-gray-600 text-white font-mono text-sm disabled:opacity-40"
+                           placeholder="magnet:?xt=urn:btih:...">
                 </div>
-                <p x-show="manualAddError" class="text-red-400 text-sm mb-3" x-text="manualAddError"></p>
-                <p x-show="manualAddSuccess" class="text-green-400 text-sm mb-3" x-text="manualAddSuccess"></p>
-                <div class="flex justify-end gap-2">
+
+                <div class="mb-1">
+                    <label class="block text-sm text-gray-400 mb-1">Or upload a .torrent file</label>
+                    <label class="flex items-center gap-3 cursor-pointer">
+                        <span class="bg-gray-600 hover:bg-gray-500 text-white text-sm px-3 py-2 rounded">Choose file</span>
+                        <span class="text-sm text-gray-400 truncate" x-text="manualAddFile ? manualAddFile.name : 'No file chosen'"></span>
+                        <input type="file" accept=".torrent" x-ref="torrentFileInput"
+                               class="hidden"
+                               @change="manualAddFile = $event.target.files[0]; manualAddInput = ''">
+                    </label>
+                    <button x-show="manualAddFile" @click="manualAddFile = null; $refs.torrentFileInput.value = ''" class="mt-1 text-xs text-red-400 hover:text-red-300">✕ Remove file</button>
+                </div>
+
+                <p x-show="manualAddError" class="text-red-400 text-sm mt-3" x-text="manualAddError"></p>
+                <p x-show="manualAddSuccess" class="text-green-400 text-sm mt-3" x-text="manualAddSuccess"></p>
+
+                <div class="flex justify-end gap-2 mt-4">
                     <button @click="manualAdd()"
-                            :disabled="manualAddLoading || !manualAddInput.trim()"
+                            :disabled="manualAddLoading || (!manualAddInput.trim() && !manualAddFile)"
                             class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded flex items-center gap-2 disabled:opacity-50">
                         <span x-show="manualAddLoading" class="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>
                         Add
@@ -813,7 +852,12 @@
 
     <div x-show="activeTab === 'status'" class="max-w-3xl mx-auto mt-6 px-2">
       <h2 class="text-2xl font-bold mb-4">Torrent Status</h2>
-      
+
+      <div x-show="loadingTorrentStatus && !torrentStatusLoaded" class="text-center text-gray-400 py-8">
+        <span class="animate-spin border-2 border-white border-t-transparent rounded-full w-6 h-6 inline-block"></span>
+        <p class="mt-2 text-sm">Loading...</p>
+      </div>
+
       <template x-for="torrent in torrentStatus" :key="torrent.id">
         <div class="bg-gray-700 p-4 rounded-lg shadow-md mb-3">
           <div class="flex justify-between items-start mb-2">

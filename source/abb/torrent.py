@@ -225,14 +225,23 @@ class TransmissionClient(TorrentClientInterface):
         if label is None:
             label = LABEL
 
-        # Convert to magnet if needed (from audiobookbay.py)
         logger.debug(f"Adding torrent URL: {torrent_url}")
-        torrent_url = self._get_jackett_magnet(torrent_url)
-
-        payload = {
-            "method": "torrent-add",
-            "arguments": {"filename": torrent_url}
-        }
+        import os
+        if os.path.isfile(torrent_url):
+            # Local .torrent file: encode as base64 metainfo for Transmission RPC
+            import base64
+            with open(torrent_url, 'rb') as f:
+                metainfo = base64.b64encode(f.read()).decode('ascii')
+            payload = {
+                "method": "torrent-add",
+                "arguments": {"metainfo": metainfo}
+            }
+        else:
+            torrent_url = self._get_jackett_magnet(torrent_url)
+            payload = {
+                "method": "torrent-add",
+                "arguments": {"filename": torrent_url}
+            }
 
         response_data = self._make_request(payload)
         if not response_data:
@@ -240,7 +249,13 @@ class TransmissionClient(TorrentClientInterface):
 
         try:
             logger.debug(f"Transmission add_torrent response: {response_data}")
-            torrent_id = response_data['arguments']['torrent-added']['id']
+            # torrent-add returns either 'torrent-added' or 'torrent-duplicate'
+            args = response_data.get('arguments', {})
+            added = args.get('torrent-added') or args.get('torrent-duplicate')
+            if not added:
+                logger.error(f"Unexpected torrent-add response: {response_data}")
+                return False
+            torrent_id = added['id']
             self.add_label_to_torrent(torrent_id, user, label)
             return True
         except (KeyError, TypeError) as e:
@@ -780,7 +795,10 @@ class QBittorrentClient(TorrentClientInterface):
         if label is None:
             label = LABEL
 
-        torrent_url = self._get_jackett_magnet(torrent_url)
+        import os
+        is_file = os.path.isfile(torrent_url)
+        if not is_file:
+            torrent_url = self._get_jackett_magnet(torrent_url)
 
         user_tags = [label, user.id]
         if user.username:
@@ -788,22 +806,24 @@ class QBittorrentClient(TorrentClientInterface):
         
         self._ensure_tags_exist(user_tags)
 
-        # Build request data
-        data = {
-            "urls": torrent_url,
-            "tags": ",".join(user_tags)
-        }
-        
-        # Add category if provided (either from parameter or env var)
         effective_category = category or QBITTORRENT_CATEGORY
-        if effective_category:
-            data["category"] = effective_category
 
-        response = self._make_request(
-            'POST', 
-            '/torrents/add',
-            data=data
-        )
+        if is_file:
+            # Upload .torrent file directly
+            with open(torrent_url, 'rb') as f:
+                files = {'torrents': (os.path.basename(torrent_url), f, 'application/x-bittorrent')}
+                form = {'tags': ','.join(user_tags)}
+                if effective_category:
+                    form['category'] = effective_category
+                response = self._make_request('POST', '/torrents/add', files=files, data=form)
+        else:
+            data = {
+                "urls": torrent_url,
+                "tags": ",".join(user_tags)
+            }
+            if effective_category:
+                data["category"] = effective_category
+            response = self._make_request('POST', '/torrents/add', data=data)
 
         if response and response.status_code == 200 and response.text == "Ok.":
             logger.info(f"Successfully added torrent to qBittorrent: {torrent_url}")
