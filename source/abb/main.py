@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional, List
 
-from fastapi import FastAPI, Query, HTTPException, Depends, status as httpstatus, Request, UploadFile, File
+from fastapi import FastAPI, Query, HTTPException, Depends, status as httpstatus, Request, UploadFile, File, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
@@ -197,6 +197,25 @@ def get_goodreads_enabled():
 @app.get("/manual-add-enabled")
 def get_manual_add_enabled():
     return {"enabled": MANUAL_ADD_ENABLED}
+
+@app.get("/proxy/cover")
+def proxy_cover(
+    url: str = Query(..., description="Internal cover image URL to proxy"),
+    user: User = Depends(authenticate)
+):
+    """Proxy a cover image from an internal URL (e.g. Jackett cluster URL) to the browser."""
+    import requests as req
+    try:
+        r = req.get(url, timeout=10, stream=True)
+        if r.status_code != 200:
+            raise HTTPException(status_code=404, detail="Cover not found")
+        content_type = r.headers.get("Content-Type", "image/jpeg")
+        return Response(content=r.content, media_type=content_type)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Cover proxy failed for {url}: {e}")
+        raise HTTPException(status_code=502, detail="Failed to fetch cover")
 
 @app.get("/role")
 def role(request: Request, user: User = Depends(authenticate)):

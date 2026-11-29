@@ -10,3 +10,4 @@ beets-copyartifacts3==0.1.5
 tinydb==4.8.2
 feedparser==6.0.11
 apscheduler==3.10.4
+python-multipart
