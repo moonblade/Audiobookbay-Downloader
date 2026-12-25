@@ -235,14 +235,14 @@
     loadingAdd: {},
     addError: {},
     
-    async add(url) {
+    async add(url, tracker) {
         this.loadingAdd[url] = true;
         this.addError[url] = '';
         this.searchError = '';
 
         
         try {
-            let requestBody = { url, query: this.query || null };
+            let requestBody = { url, query: this.query || null, tracker: tracker || null };
 
             let response = await fetch('/add', {
                 method: 'POST',
@@ -794,7 +794,7 @@
                             <a x-show="result.Details" :href="result.Details" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-400 hover:text-blue-300 hover:underline">Details ↗</a>
                         </div>
                     </div>
-                    <button @click="add(result.MagnetUri || result.Link)" :disabled="loadingAdd[result.MagnetUri || result.Link]==true" class="bg-green-600 text-white px-3 py-1 rounded flex items-center gap-2 disabled:opacity-50">
+                    <button @click="add(result.MagnetUri || result.Link, result.Tracker)" :disabled="loadingAdd[result.MagnetUri || result.Link]==true" class="bg-green-600 text-white px-3 py-1 rounded flex items-center gap-2 disabled:opacity-50">
                         <span x-show="loadingAdd[result.MagnetUri || result.Link]" class="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>
                         Add
                     </button>
