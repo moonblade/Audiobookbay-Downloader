@@ -20,7 +20,7 @@ from .torrent_service import (
 )
 from .audiobookbay import search_audiobook, search_ebook, get_jackett_indexers
 from .beetsapi import autoimport
-from .constants import BEETS_ERROR_LABEL, TRANSMISSION_URL, TRANSMISSION_USER, TRANSMISSION_PASS, DECYPHARR_URL, DECYPHARR_API_KEY, QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD, TORRENT_CLIENT_TYPE, SESSION_KEY, TITLE, AUTH_MODE, GOODREADS_ENABLED, EBOOK_ENABLED, EBOOK_JACKETT_INDEXER, EBOOK_LABEL, MANUAL_ADD_ENABLED
+from .constants import BEETS_ERROR_LABEL, TRANSMISSION_URL, TRANSMISSION_USER, TRANSMISSION_PASS, DECYPHARR_URL, DECYPHARR_API_KEY, QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD, TORRENT_CLIENT_TYPE, SESSION_KEY, TITLE, AUTH_MODE, GOODREADS_ENABLED, EBOOK_ENABLED, EBOOK_JACKETT_INDEXER, EBOOK_LABEL, MANUAL_ADD_ENABLED, AUDIOBOOK_DOWNLOAD_DIR, AUDIOBOOK_TRACKERS, LABEL
 from .db import select_candidate
 from .utils import custom_logger
 from .goodreads import poll_and_download, poll_and_download_single_user, validate_goodreads_config, download_best_match
@@ -277,6 +277,24 @@ def search(
         logger.error(f"Search failed: {e}")
         raise HTTPException(status_code=500, detail="Search failed")
 
+def _get_audiobook_download_dir(tracker: Optional[str] = None) -> Optional[str]:
+    """Return the audiobook download-dir override if this torrent should be routed to the audiobook path.
+    
+    Routing happens when AUDIOBOOK_DOWNLOAD_DIR is set AND either:
+    - The current deployment's LABEL is 'audiobook' (i.e. audiobookbay-downloader or AbbSearch), OR
+    - The tracker name matches one of AUDIOBOOK_TRACKERS.
+    """
+    if not AUDIOBOOK_DOWNLOAD_DIR:
+        return None
+    # Deployment-level: label is 'audiobook' means this is always an audiobook source
+    if LABEL == "audiobook":
+        return AUDIOBOOK_DOWNLOAD_DIR
+    # Tracker-level: check if the tracker is in the audiobook tracker list
+    if tracker and tracker.lower() in AUDIOBOOK_TRACKERS:
+        return AUDIOBOOK_DOWNLOAD_DIR
+    return None
+
+
 def _try_add_ebook_companion(query: str, user: User) -> None:
     """Background: search ebook indexer and silently add best match."""
     ebook_enabled = get_effective_config("ebook_enabled")
@@ -308,6 +326,7 @@ def _try_add_ebook_companion(query: str, user: User) -> None:
 @app.post("/add-torrent-file")
 async def add_torrent_file(
     file: UploadFile = File(...),
+    tracker: Optional[str] = Query(None, description="Tracker/indexer name for audiobook routing"),
     user: User = Depends(authenticate)
 ):
     """Add a torrent from an uploaded .torrent file."""
@@ -321,7 +340,8 @@ async def add_torrent_file(
             tmp.write(content)
             tmp_path = tmp.name
         try:
-            success = add_torrent(tmp_path, user)
+            download_dir = _get_audiobook_download_dir(tracker)
+            success = add_torrent(tmp_path, user, download_dir=download_dir)
         finally:
             os.unlink(tmp_path)
         if success:
@@ -340,7 +360,8 @@ def add(
     user: User = Depends(authenticate)
 ):
     try:
-        success = add_torrent(torrent.url, user)
+        download_dir = _get_audiobook_download_dir(torrent.tracker)
+        success = add_torrent(torrent.url, user, download_dir=download_dir)
         if success:
             # Fire-and-forget ebook companion search using the audiobook query
             if torrent.query and get_effective_config("ebook_enabled"):

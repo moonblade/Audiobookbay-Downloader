@@ -104,6 +104,14 @@ CONFIG_SCHEMA = {
     "ebook_label": {"env": "EBOOK_LABEL", "default": "ebook", "type": str, "label": "Ebook torrent label", "group": "ebook", "sensitive": False},
     
     "title": {"env": "TITLE", "default": "Audiobook Search", "type": str, "label": "App Title", "group": "app", "sensitive": False},
+
+    # Audiobook download directory routing
+    # When set, audiobook torrents are added with this download-dir override in Transmission.
+    # For the audiobookbay-downloader deployment this is always used (LABEL=audiobook).
+    # For the download deployment this is used when the torrent tracker matches AUDIOBOOK_TRACKERS.
+    "audiobook_download_dir": {"env": "AUDIOBOOK_DOWNLOAD_DIR", "default": "", "type": str, "label": "Audiobook Download Dir (Transmission path)", "group": "torrent", "sensitive": False},
+    # Comma-separated list of Jackett tracker names considered audiobook sources (e.g. "audiobookbay,myanonamouse")
+    "audiobook_trackers": {"env": "AUDIOBOOK_TRACKERS", "default": "audiobookbay,myanonamouse", "type": str, "label": "Audiobook Tracker Names", "group": "torrent", "sensitive": False},
 }
 
 

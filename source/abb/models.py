@@ -15,3 +15,4 @@ class User(BaseModel):
 class TorrentRequest(BaseModel):
     url: str
     query: Optional[str] = None  # original search query, used for ebook companion search
+    tracker: Optional[str] = None  # tracker/indexer name, used to decide audiobook download dir

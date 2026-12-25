@@ -27,8 +27,10 @@ class TorrentService:
             logger.exception(f"Error getting torrents: {e}")
             return []
 
-    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None) -> bool:
-        """Add torrent from URL/magnet link/local file path. Category is optional (qBittorrent only)."""
+    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None, download_dir: str = None) -> bool:
+        """Add torrent from URL/magnet link/local file path.
+        Category is optional (qBittorrent only).
+        download_dir overrides the destination directory (Transmission only)."""
         try:
             if label is None:
                 label = LABEL
@@ -37,7 +39,7 @@ class TorrentService:
             import os
             if not os.path.isfile(torrent_url):
                 torrent_url = get_jackett_magnet(torrent_url)
-            return self.client.add_torrent(torrent_url, user, label, category)
+            return self.client.add_torrent(torrent_url, user, label, category, download_dir)
         except Exception as e:
             logger.error(f"Error adding torrent: {e}")
             return False
@@ -139,9 +141,9 @@ def get_torrents(user: User) -> List[Dict[str, Any]]:
     """Get torrents for a user"""
     return get_torrent_service().get_torrents(user)
 
-def add_torrent(torrent_url: str, user: User, label: str = None, category: str = None) -> bool:
+def add_torrent(torrent_url: str, user: User, label: str = None, category: str = None, download_dir: str = None) -> bool:
     """Add torrent from URL/magnet link"""
-    return get_torrent_service().add_torrent(torrent_url, user, label, category)
+    return get_torrent_service().add_torrent(torrent_url, user, label, category, download_dir)
 
 def delete_torrent(torrent_id: str, user: User, delete_data: bool = True) -> bool:
     """Delete a torrent"""

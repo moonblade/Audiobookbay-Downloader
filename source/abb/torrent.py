@@ -8,7 +8,8 @@ from .constants import (
     ADMIN_USER_DICT, BEETS_COMPLETE_LABEL, BEETS_ERROR_LABEL, 
     DELETE_AFTER_DAYS, STRICTLY_DELETE_AFTER_DAYS, PAUSE_STALE_AFTER_DAYS, LABEL,
     TRANSMISSION_PASS, TRANSMISSION_URL, TRANSMISSION_USER, USE_BEETS_IMPORT,
-    QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD, QBITTORRENT_CATEGORY
+    QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD, QBITTORRENT_CATEGORY,
+    AUDIOBOOK_DOWNLOAD_DIR
 )
 from .db import get_candidates
 from .utils import custom_logger
@@ -25,8 +26,8 @@ class TorrentClientInterface(ABC):
         pass
 
     @abstractmethod
-    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None) -> bool:
-        """Add a torrent from URL/magnet link. Category is optional (qBittorrent only)."""
+    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None, download_dir: str = None) -> bool:
+        """Add a torrent from URL/magnet link. Category is optional (qBittorrent only). download_dir overrides destination (Transmission only)."""
         pass
 
     @abstractmethod
@@ -220,8 +221,10 @@ class TransmissionClient(TorrentClientInterface):
         filtered_torrents.sort(key=lambda x: (x["status"] != "Stopped", x["added_date"]), reverse=True)
         return filtered_torrents
 
-    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None) -> bool:
-        """Add torrent to Transmission (category parameter ignored - Transmission uses labels)"""
+    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None, download_dir: str = None) -> bool:
+        """Add torrent to Transmission (category parameter ignored - Transmission uses labels).
+        If download_dir is provided, the torrent will download to that path instead of
+        Transmission's global default."""
         if label is None:
             label = LABEL
 
@@ -232,15 +235,23 @@ class TransmissionClient(TorrentClientInterface):
             import base64
             with open(torrent_url, 'rb') as f:
                 metainfo = base64.b64encode(f.read()).decode('ascii')
+            args: dict = {"metainfo": metainfo}
+            if download_dir:
+                args["download-dir"] = download_dir
+                logger.info(f"Routing torrent to download-dir: {download_dir}")
             payload = {
                 "method": "torrent-add",
-                "arguments": {"metainfo": metainfo}
+                "arguments": args
             }
         else:
             torrent_url = self._get_jackett_magnet(torrent_url)
+            args = {"filename": torrent_url}
+            if download_dir:
+                args["download-dir"] = download_dir
+                logger.info(f"Routing torrent to download-dir: {download_dir}")
             payload = {
                 "method": "torrent-add",
-                "arguments": {"filename": torrent_url}
+                "arguments": args
             }
 
         response_data = self._make_request(payload)
@@ -558,8 +569,8 @@ class DecypharrClient(TorrentClientInterface):
             return False
         return True
 
-    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None) -> bool:
-        """Add torrent to Decypharr using the /api/add endpoint (category parameter ignored)"""
+    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None, download_dir: str = None) -> bool:
+        """Add torrent to Decypharr using the /api/add endpoint (category and download_dir parameters ignored)"""
         # Use Decypharr's native add endpoint
         result = self.add_content(torrent_url)
         if result and (result.get("results") or result.get("success")):
@@ -790,8 +801,8 @@ class QBittorrentClient(TorrentClientInterface):
         filtered_torrents.sort(key=lambda x: (x["status"] != "Stopped", x["added_date"]), reverse=True)
         return filtered_torrents
 
-    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None) -> bool:
-        """Add torrent to qBittorrent"""
+    def add_torrent(self, torrent_url: str, user: User, label: str = None, category: str = None, download_dir: str = None) -> bool:
+        """Add torrent to qBittorrent (download_dir is ignored - use qBittorrent category save paths)"""
         if label is None:
             label = LABEL
 
