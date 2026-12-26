@@ -71,6 +71,7 @@
     torrentClientType: null,
     trackers: [],
     selectedTrackers: [],
+    trackerFilterEnabled: false,
 
 
     manualAddEnabled: false,
@@ -170,6 +171,21 @@
 
     getConfigsByGroup(group) {
         return Object.entries(this.configSchema).filter(([k, v]) => v.group === group);
+    },
+
+    async fetchTrackerFilterEnabled() {
+        try {
+            const response = await fetch('/tracker-filter-enabled');
+            if (response.ok) {
+                const data = await response.json();
+                this.trackerFilterEnabled = data.enabled || false;
+                if (this.trackerFilterEnabled) {
+                    this.fetchTrackers();
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching tracker-filter-enabled:', error);
+        }
     },
 
     async fetchTrackers() {
@@ -338,7 +354,7 @@
         this.fetchTorrentClientType();
         this.fetchGoodreadsEnabled();
         this.fetchManualAddEnabled();
-        this.fetchTrackers();
+        this.fetchTrackerFilterEnabled();
     },
 
     async fetchRole() {
@@ -765,7 +781,7 @@
                 <i class="fas fa-plus"></i>
             </button>
         </div>
-        <div x-show="trackers.length > 1" class="flex flex-wrap gap-2 mt-3">
+        <div x-show="trackerFilterEnabled && trackers.length > 1" class="flex flex-wrap gap-2 mt-3">
             <span class="text-xs text-gray-400 self-center">Filter by tracker:</span>
             <template x-for="t in trackers" :key="t">
                 <button
@@ -790,7 +806,7 @@
                         <h2 class="font-bold break-all" x-text="result.Title"></h2>
                         <p class="text-sm text-gray-400">Size: <span x-text="(result.Size / 1024 / 1024 / 1024).toFixed(2) + ' GB'"></span></p>
                         <div class="flex items-center gap-2 mt-1">
-                            <span x-show="trackers.length > 1 && result.Tracker" :class="selectedTrackers.includes(result.Tracker) ? 'bg-blue-700 text-white' : 'bg-gray-600 text-gray-300'" class="text-xs px-2 py-0.5 rounded-full" x-text="result.Tracker"></span>
+                            <span x-show="trackerFilterEnabled && trackers.length > 1 && result.Tracker" :class="selectedTrackers.includes(result.Tracker) ? 'bg-blue-700 text-white' : 'bg-gray-600 text-gray-300'" class="text-xs px-2 py-0.5 rounded-full" x-text="result.Tracker"></span>
                             <a x-show="result.Details" :href="result.Details" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-400 hover:text-blue-300 hover:underline">Details ↗</a>
                         </div>
                     </div>

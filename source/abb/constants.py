@@ -50,6 +50,9 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:14b")
 # Manual add: on by default; set DISABLE_MANUAL_ADD=true to hide the button
 MANUAL_ADD_ENABLED = os.getenv("DISABLE_MANUAL_ADD", "").lower() not in ("true", "1", "yes")
 
+# Tracker filter: off by default; set SHOW_TRACKER_FILTER=true to show filter pills
+SHOW_TRACKER_FILTER = os.getenv("SHOW_TRACKER_FILTER", "").lower() in ("true", "1", "yes")
+
 # Audiobook download directory routing (Transmission only).
 # If set, audiobook torrents use this path instead of Transmission's default download-dir.
 # "Audiobook" means: LABEL == "audiobook" (always for audiobookbay-downloader),
