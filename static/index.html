@@ -204,6 +204,9 @@
     sortBy: 'seeders',
     minSeeders: 0,
     resultFilter: '',
+    formatFilter: '',   // e.g. 'M4B', 'EPUB', 'MP3' — empty = all
+    vipOnly: false,
+    freeleechOnly: false,
     showFilters: false,
 
     searchHistory: [],
@@ -376,6 +379,40 @@
         });
     },
 
+    // Parse format tag from MAM title: "... [ENG / M4B]" → "M4B"
+    resultFormat(result) {
+        const m = (result.Title || '').match(/\[(?:ENG|)\s*\/\s*([A-Z0-9 ]+?)\]/);
+        return m ? m[1].trim() : '';
+    },
+
+    // "[VIP]" anywhere in title
+    isVip(result) { return /\[VIP\]/i.test(result.Title || ''); },
+
+    // DownloadVolumeFactor === 0 means free-leech
+    isFreeleech(result) { return (result.DownloadVolumeFactor ?? 1) === 0; },
+
+    // Distinct formats present in current result set (for filter chips)
+    availableFormats() {
+        const seen = new Set();
+        for (const r of this.results) {
+            const f = this.resultFormat(r);
+            if (f) seen.add(f);
+        }
+        // Sort: audio first (M4B, MP3), then ebook
+        const order = ['M4B', 'MP3', 'EPUB', 'AZW3', 'MOBI'];
+        return [...seen].sort((a, b) => {
+            const ia = order.findIndex(x => a.includes(x));
+            const ib = order.findIndex(x => b.includes(x));
+            if (ia === -1 && ib === -1) return a.localeCompare(b);
+            if (ia === -1) return 1;
+            if (ib === -1) return -1;
+            return ia - ib;
+        });
+    },
+
+    hasVipResults() { return this.results.some(r => this.isVip(r)); },
+    hasFreeleechResults() { return this.results.some(r => this.isFreeleech(r)); },
+
     filteredResults() {
         let out = [...this.results];
 
@@ -385,6 +422,15 @@
         if (this.resultFilter.trim()) {
             const needle = this.resultFilter.toLowerCase();
             out = out.filter(r => (r.Title || '').toLowerCase().includes(needle));
+        }
+        if (this.formatFilter) {
+            out = out.filter(r => this.resultFormat(r).includes(this.formatFilter));
+        }
+        if (this.vipOnly) {
+            out = out.filter(r => this.isVip(r));
+        }
+        if (this.freeleechOnly) {
+            out = out.filter(r => this.isFreeleech(r));
         }
 
         const sorters = {
@@ -1464,7 +1510,7 @@
                     </button>
 
                     <button @click="showFilters = !showFilters"
-                            :class="showFilters || minSeeders > 0 ? 'bg-brand-600 text-white border-brand-500' : 'bg-surface-800/60 text-surface-300 hover:text-white border-white/10'"
+                            :class="showFilters || minSeeders > 0 || formatFilter || vipOnly || freeleechOnly ? 'bg-brand-600 text-white border-brand-500' : 'bg-surface-800/60 text-surface-300 hover:text-white border-white/10'"
                             class="p-2 rounded-lg border transition"
                             title="Filters">
                         <span x-html="icon('filter', 'w-4 h-4')"></span>
@@ -1492,16 +1538,54 @@
 
             <!-- Filter drawer -->
             <div x-show="showFilters" x-transition class="panel p-4 mb-5 space-y-4">
-                <div>
-                    <label class="block text-xs uppercase tracking-wide text-surface-400 font-medium mb-2">
-                        Minimum seeders: <span class="text-brand-300 font-semibold" x-text="minSeeders"></span>
+
+                <!-- Format chips — only shown when MAM-style format tags exist in titles -->
+                <div x-show="availableFormats().length > 0">
+                    <p class="text-[11px] uppercase tracking-wide text-surface-500 font-medium mb-2">Format</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button @click="formatFilter = ''"
+                                :class="!formatFilter ? 'bg-brand-600/20 text-brand-200 ring-1 ring-brand-500/50' : 'text-surface-400 hover:text-surface-200 hover:bg-white/5'"
+                                class="text-xs px-2.5 py-1 rounded-md transition-all">All</button>
+                        <template x-for="fmt in availableFormats()" :key="fmt">
+                            <button @click="formatFilter = formatFilter === fmt ? '' : fmt"
+                                    :class="formatFilter === fmt ? 'bg-brand-600/20 text-brand-200 ring-1 ring-brand-500/50' : 'text-surface-400 hover:text-surface-200 hover:bg-white/5'"
+                                    class="text-xs px-2.5 py-1 rounded-md transition-all flex items-center gap-1">
+                                <!-- audio icon for M4B/MP3, book for ebook -->
+                                <span x-show="['M4B','MP3'].some(a => fmt.includes(a))" x-html="icon('music', 'w-3 h-3')"></span>
+                                <span x-show="!['M4B','MP3'].some(a => fmt.includes(a))" x-html="icon('book', 'w-3 h-3')"></span>
+                                <span x-text="fmt"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- VIP + Freeleech toggles -->
+                <div class="flex flex-wrap gap-2">
+                    <button x-show="hasVipResults()"
+                            @click="vipOnly = !vipOnly"
+                            :class="vipOnly ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50' : 'text-surface-400 hover:text-surface-200 hover:bg-white/5'"
+                            class="text-xs px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
+                        <span class="text-amber-400">&#9733;</span> VIP only
+                    </button>
+                    <button x-show="hasFreeleechResults()"
+                            @click="freeleechOnly = !freeleechOnly"
+                            :class="freeleechOnly ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50' : 'text-surface-400 hover:text-surface-200 hover:bg-white/5'"
+                            class="text-xs px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
+                        <span x-html="icon('download', 'w-3 h-3')"></span> Free leech
+                    </button>
+                </div>
+
+                <!-- Seeders slider -->
+                <div x-show="hasSwarmData()">
+                    <label class="block text-[11px] uppercase tracking-wide text-surface-500 font-medium mb-2">
+                        Min seeders: <span class="text-brand-300 font-semibold" x-text="minSeeders"></span>
                     </label>
                     <input type="range" min="0" :max="Math.max(10, maxSeeders())" x-model.number="minSeeders"
                            class="w-full max-w-md accent-brand-500">
                 </div>
-                <div>
-                    <button @click="minSeeders = 0; resultFilter = ''; selectedTrackers = []; localStorage.removeItem('abb_selected_trackers')" class="text-xs text-surface-400 hover:text-white transition">Reset all filters</button>
-                </div>
+
+                <button @click="minSeeders = 0; resultFilter = ''; formatFilter = ''; vipOnly = false; freeleechOnly = false; selectedTrackers = []; localStorage.removeItem('abb_selected_trackers')"
+                        class="text-xs text-surface-400 hover:text-white transition">Reset all filters</button>
             </div>
 
             <!-- ── POSTER GRID (default when majority have cover art) ── -->
@@ -1555,12 +1639,22 @@
                         </div>
 
                         <div class="p-3 flex-1 flex flex-col">
+                            <!-- Format + VIP + Freeleech badges -->
+                            <div class="flex flex-wrap gap-1 mb-1.5">
+                                <span x-show="resultFormat(result)" x-text="resultFormat(result)"
+                                      class="text-[10px] px-1.5 py-0.5 rounded font-medium bg-surface-700/60 text-surface-300"></span>
+                                <span x-show="isVip(result)"
+                                      class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-amber-500/20 text-amber-300">&#9733; VIP</span>
+                                <span x-show="isFreeleech(result)"
+                                      class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-emerald-500/20 text-emerald-300">FREE</span>
+                            </div>
                             <a :href="detailsUrl(result) || undefined"
                                :target="detailsUrl(result) ? '_blank' : undefined"
                                rel="noopener noreferrer"
                                :class="detailsUrl(result) ? 'hover:text-brand-300' : ''"
                                class="text-sm font-medium text-white leading-snug line-clamp-2 mb-2 transition-colors"
-                               :title="result.Title" x-text="result.Title"></a>
+                               :title="result.Title"
+                               x-text="(result.Title || '').replace(/\s*\[(?:ENG\s*\/\s*)?[A-Z0-9 ]+\]\s*(\[VIP\])?/gi, '').trim() || result.Title"></a>
                             <div x-show="hasSwarmData()" class="flex items-center gap-3 mb-1.5 text-[11px]">
                                 <span class="flex items-center gap-1" :class="seederTextClass(result.Seeders)">
                                     <span x-html="icon('upload', 'w-3 h-3')"></span>
@@ -1577,8 +1671,8 @@
                                 <span class="px-1.5 py-0.5 rounded bg-surface-700/50" x-text="formatSize(result.Size)"></span>
                                 <span x-show="formatAge(result.PublishDate)" class="px-1.5 py-0.5 rounded bg-surface-700/50" x-text="formatAge(result.PublishDate)"></span>
                                 <span x-show="trackerFilterEnabled && trackers.length > 1 && result.Tracker"
-                                      :class="selectedTrackers.includes(result.Tracker) ? 'bg-brand-700/60 text-brand-200' : 'bg-surface-700/50 text-surface-400'"
-                                      class="px-1.5 py-0.5 rounded" x-text="result.Tracker"></span>
+                                      :class="selectedTrackers.includes(result.TrackerId || result.Tracker) ? 'bg-brand-700/60 text-brand-200' : 'bg-surface-700/50 text-surface-400'"
+                                      class="px-1.5 py-0.5 rounded" x-text="result.TrackerId || result.Tracker"></span>
                             </div>
                             <p x-show="addError[result.MagnetUri || result.Link]" class="text-red-400 text-[11px] mt-2" x-text="addError[result.MagnetUri || result.Link]"></p>
                         </div>
@@ -1611,24 +1705,32 @@
 
                         <!-- Title + meta -->
                         <div class="flex-1 min-w-0">
-                            <div class="flex items-start gap-2 flex-wrap">
-                                <a :href="detailsUrl(result) || undefined"
-                                   :target="detailsUrl(result) ? '_blank' : undefined"
-                                   rel="noopener noreferrer"
-                                   :class="detailsUrl(result) ? 'hover:text-brand-300' : ''"
-                                   class="text-sm font-medium text-white leading-snug transition-colors line-clamp-2"
-                                   :title="result.Title" x-text="result.Title"></a>
+                            <div class="flex items-start gap-1.5 flex-wrap mb-0.5">
+                                <!-- Format / VIP / Freeleech badges -->
+                                <span x-show="resultFormat(result)" x-text="resultFormat(result)"
+                                      class="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-medium bg-surface-700/60 text-surface-300"></span>
+                                <span x-show="isVip(result)"
+                                      class="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-semibold bg-amber-500/20 text-amber-300">&#9733; VIP</span>
+                                <span x-show="isFreeleech(result)"
+                                      class="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-semibold bg-emerald-500/20 text-emerald-300">FREE</span>
                                 <span x-show="isAlreadyAdded(result)"
                                       class="shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">
                                     <span x-html="icon('check', 'w-3 h-3')"></span> In library
                                 </span>
                             </div>
+                            <a :href="detailsUrl(result) || undefined"
+                               :target="detailsUrl(result) ? '_blank' : undefined"
+                               rel="noopener noreferrer"
+                               :class="detailsUrl(result) ? 'hover:text-brand-300' : ''"
+                               class="text-sm font-medium text-white leading-snug transition-colors line-clamp-2"
+                               :title="result.Title"
+                               x-text="(result.Title || '').replace(/\s*\[(?:ENG\s*\/\s*)?[A-Z0-9 ]+\]\s*(\[VIP\])?/gi, '').trim() || result.Title"></a>
                             <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-surface-400">
                                 <span class="px-1.5 py-0.5 rounded bg-surface-700/50" x-text="formatSize(result.Size)"></span>
                                 <span x-show="formatAge(result.PublishDate)" class="px-1.5 py-0.5 rounded bg-surface-700/50" x-text="formatAge(result.PublishDate)"></span>
                                 <span x-show="trackerFilterEnabled && trackers.length > 1 && result.Tracker"
-                                      :class="selectedTrackers.includes(result.Tracker) ? 'bg-brand-700/60 text-brand-200' : 'bg-surface-700/50 text-surface-400'"
-                                      class="px-1.5 py-0.5 rounded" x-text="result.Tracker"></span>
+                                      :class="selectedTrackers.includes(result.TrackerId || result.Tracker) ? 'bg-brand-700/60 text-brand-200' : 'bg-surface-700/50 text-surface-400'"
+                                      class="px-1.5 py-0.5 rounded" x-text="result.TrackerId || result.Tracker"></span>
                                 <span x-show="hasSwarmData()" class="flex items-center gap-1" :class="seederTextClass(result.Seeders)">
                                     <span x-html="icon('upload', 'w-3 h-3')"></span>
                                     <span x-text="(result.Seeders ?? 0) + ' seed'"></span>
@@ -1650,7 +1752,7 @@
             </div>
 
             <p x-show="filteredResults().length === 0" class="text-center text-surface-400 py-12 text-sm">
-                Every result was filtered out. <button @click="minSeeders = 0; resultFilter = ''" class="text-brand-400 hover:underline">Reset filters</button>
+                Every result was filtered out. <button @click="minSeeders = 0; resultFilter = ''; formatFilter = ''; vipOnly = false; freeleechOnly = false" class="text-brand-400 hover:underline">Reset filters</button>
             </p>
         </div>
 
