@@ -2,6 +2,7 @@
 import re
 import time
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
@@ -94,6 +95,35 @@ def search_ebook(query: str, indexer: str, api_url: Optional[str] = None, api_ke
         return []
 
 
+def _jackett_base_url(api_url: Optional[str] = None) -> str:
+    """Return the Jackett base URL (strips /indexers/... suffix)."""
+    url = api_url or JACKETT_API_URL
+    return re.sub(r'/api/v2\.0/indexers/.*', '', str(url).rstrip('/'))
+
+
+def _search_one_indexer(
+    indexer_id: str,
+    query: str,
+    base: str,
+    key: str,
+) -> List[Dict[str, Any]]:
+    """Search a single Jackett indexer by its id slug and return Results list."""
+    url = f"{base}/api/v2.0/indexers/{indexer_id}/results"
+    params = {"apikey": key, "Query": query}
+    try:
+        response = requests.get(url, params=params, timeout=REQUEST_TIMEOUT)
+    except requests.exceptions.Timeout:
+        logger.error(f"Jackett search timed out for indexer {indexer_id!r}")
+        return []
+    except Exception as e:
+        logger.error(f"Search failed for indexer {indexer_id!r}: {e}")
+        return []
+    if response.status_code != 200:
+        logger.error(f"Jackett {indexer_id!r} returned {response.status_code}")
+        return []
+    return response.json().get("Results", [])
+
+
 def search_audiobook(
     query: str,
     api_url: Optional[str] = None,
@@ -102,37 +132,47 @@ def search_audiobook(
 ) -> List[Dict[str, Any]]:
     """Run a search against Jackett, returning its raw result dicts.
 
+    When specific tracker ids are supplied the search hits only those
+    indexers directly (concurrent requests) rather than the meta 'all'
+    indexer — this is significantly faster and avoids waking up trackers
+    the user didn't ask for.
+
     Results are returned exactly as Jackett provides them, so callers see the
     full torznab field set (Title, Size, Seeders, Details, Poster, Link, ...).
-
-    Jackett caches searches itself, so no caching is layered on here.
     """
-    url = api_url or JACKETT_API_URL
     key = api_key or JACKETT_API_KEY
+    base = _jackett_base_url(api_url)
 
-    # No Category parameter: the configured URL already scopes the search to
-    # the audiobookbay indexer, and Jackett expects numeric torznab category
-    # ids here rather than a name, so passing one had no effect.
-    params = {"apikey": key, "Query": query}
-
-    logger.info(f"Searching for {query!r}...")
+    logger.info(f"Searching for {query!r}" + (f" (trackers: {trackers})" if trackers else "") + "...")
     started = time.monotonic()
-    try:
-        response = requests.get(str(url), params=params, timeout=REQUEST_TIMEOUT)
-    except requests.exceptions.Timeout:
-        logger.error(f"Jackett search timed out for {query!r}")
-        return []
-    except Exception as e:
-        logger.error(f"Search failed: {e}")
-        return []
-    elapsed = time.monotonic() - started
 
-    if response.status_code != 200:
-        logger.error(f"Error fetching results from Jackett: {response.text}")
-        return []
-
-    all_results = response.json().get("Results", [])
     if trackers:
-        all_results = [r for r in all_results if r.get("Tracker", "") in trackers]
-    logger.info(f"Found {len(all_results)} results for {query!r} in {elapsed:.1f}s" + (f" (trackers: {trackers})" if trackers else ""))
+        # Hit each selected indexer directly, in parallel.
+        all_results: List[Dict[str, Any]] = []
+        with ThreadPoolExecutor(max_workers=len(trackers)) as pool:
+            futures = {
+                pool.submit(_search_one_indexer, t, query, base, key): t
+                for t in trackers
+            }
+            for fut in as_completed(futures):
+                all_results.extend(fut.result())
+    else:
+        # No filter — use the meta 'all' indexer as before.
+        url = api_url or JACKETT_API_URL
+        params = {"apikey": key, "Query": query}
+        try:
+            response = requests.get(str(url), params=params, timeout=REQUEST_TIMEOUT)
+        except requests.exceptions.Timeout:
+            logger.error(f"Jackett search timed out for {query!r}")
+            return []
+        except Exception as e:
+            logger.error(f"Search failed: {e}")
+            return []
+        if response.status_code != 200:
+            logger.error(f"Error fetching results from Jackett: {response.text}")
+            return []
+        all_results = response.json().get("Results", [])
+
+    elapsed = time.monotonic() - started
+    logger.info(f"Found {len(all_results)} results for {query!r} in {elapsed:.1f}s")
     return all_results
