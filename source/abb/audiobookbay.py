@@ -65,9 +65,10 @@ def get_jackett_indexers(api_url: Optional[str] = None, api_key: Optional[str] =
         root = ET.fromstring(response.text)
         indexers = []
         for indexer in root.findall(".//indexer"):
-            title_el = indexer.find("title")
-            if title_el is not None and title_el.text:
-                indexers.append(title_el.text)
+            # Use the id attribute (slug used in Jackett URLs) not the display title
+            idx_id = indexer.get("id")
+            if idx_id:
+                indexers.append(idx_id)
         logger.info(f"Found {len(indexers)} configured indexers")
         return sorted(indexers)
     except Exception as e:
