@@ -599,6 +599,7 @@
     manualAddLoading: false,
     manualAddError: '',
     manualAddSuccess: '',
+    manualAddTab: 'magnet',  // 'magnet' | 'file'
 
     async fetchManualAddEnabled() {
         try {
@@ -647,11 +648,17 @@
         }
     },
 
+    async manualAddFileSelected(event) {
+        this.manualAddFile = event.target.files[0];
+        if (this.manualAddFile) await this.manualAdd();
+    },
+
     openManualAddModal() {
         this.manualAddInput = '';
         this.manualAddFile = null;
         this.manualAddError = '';
         this.manualAddSuccess = '';
+        this.manualAddTab = 'magnet';
         this.showManualAddModal = true;
     },
 
@@ -1362,23 +1369,27 @@
     <!-- ============ SEARCH ============ -->
     <div x-show="activeTab === 'search'">
 
-        <!-- Tracker filter pills — shown before, during and after search -->
-        <div x-show="trackerFilterEnabled && trackers.length > 1" class="flex flex-wrap items-center gap-2 mb-5">
-            <span class="text-xs text-surface-500 shrink-0">Trackers:</span>
-            <template x-for="t in trackers" :key="t">
-                <button @click="selectTracker(t)"
-                        :class="selectedTrackers.includes(t)
-                            ? 'bg-brand-600 text-white border-brand-500'
-                            : 'bg-surface-800/60 text-surface-300 hover:text-white border-white/10 hover:border-white/20'"
-                        class="text-xs px-3 py-1 rounded-full border transition-colors flex items-center gap-1">
-                    <span x-text="t"></span>
-                    <span x-show="selectedTrackers.includes(t)" class="ml-0.5 opacity-70">✕</span>
-                </button>
-            </template>
-            <span x-show="selectedTrackers.length > 0"
-                  class="text-[10px] text-surface-500 ml-1">
-                (<span x-text="selectedTrackers.length"></span> selected)
-            </span>
+        <!-- Tracker filter — inline below search bar, only when multiple trackers available -->
+        <div x-show="trackerFilterEnabled && trackers.length > 1"
+             class="panel mb-5 overflow-hidden">
+            <div class="flex items-center border-b border-white/5 px-3 py-2 gap-2">
+                <span class="text-[11px] font-medium text-surface-500 uppercase tracking-wide shrink-0">Source</span>
+                <div class="flex-1 flex flex-wrap gap-1">
+                    <template x-for="t in trackers" :key="t">
+                        <button @click="selectTracker(t)"
+                                :class="selectedTrackers.includes(t)
+                                    ? 'bg-brand-600/20 text-brand-200 ring-1 ring-brand-500/50'
+                                    : 'text-surface-400 hover:text-surface-200 hover:bg-white/5'"
+                                class="text-xs px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
+                            <span x-show="selectedTrackers.includes(t)" class="w-1.5 h-1.5 rounded-full bg-brand-400 shrink-0"></span>
+                            <span x-text="t"></span>
+                        </button>
+                    </template>
+                </div>
+                <button x-show="selectedTrackers.length > 0"
+                        @click="selectedTrackers = []; localStorage.removeItem('abb_selected_trackers')"
+                        class="text-[11px] text-surface-500 hover:text-surface-300 transition shrink-0">Clear</button>
+            </div>
         </div>
 
         <!-- Loading skeletons -->
@@ -2127,47 +2138,87 @@
 
     <!-- Manual add modal -->
     <template x-if="showManualAddModal">
-        <div class="fixed inset-0 bg-surface-950/80 backdrop-blur-sm flex justify-center items-center z-50 p-4" @click.self="closeManualAddModal()">
-            <div class="panel p-6 w-full max-w-lg">
-                <div class="flex items-center justify-between mb-5">
-                    <h3 class="text-lg font-semibold text-white">Add Torrent Manually</h3>
-                    <button @click="closeManualAddModal()" class="text-surface-400 hover:text-white transition" x-html="icon('close', 'w-5 h-5')"></button>
-                </div>
-                <p class="text-sm text-surface-400 mb-4">Paste a magnet link <strong class="text-surface-200">or</strong> upload a .torrent file. Added with the same label/tags as a normal audiobook download.</p>
+        <div class="fixed inset-0 bg-surface-950/80 backdrop-blur-sm flex justify-center items-end sm:items-center z-50 p-0 sm:p-4" @click.self="closeManualAddModal()">
+            <!-- Sheet on mobile (slides up from bottom), dialog on desktop -->
+            <div class="panel w-full sm:max-w-md rounded-t-2xl sm:rounded-xl overflow-hidden">
 
-                <div class="mb-4">
-                    <label class="block text-xs text-surface-400 mb-1.5">Magnet link</label>
-                    <input type="text"
-                           x-model="manualAddInput"
-                           :disabled="!!manualAddFile"
-                           @keyup.enter="manualAdd()"
-                           class="field font-mono text-sm disabled:opacity-40"
-                           placeholder="magnet:?xt=urn:btih:...">
+                <!-- Header -->
+                <div class="flex items-center justify-between px-5 pt-5 pb-3">
+                    <h3 class="text-base font-semibold text-white">Add torrent</h3>
+                    <button @click="closeManualAddModal()" class="text-surface-400 hover:text-white transition -mr-1" x-html="icon('close', 'w-5 h-5')"></button>
                 </div>
 
-                <div class="mb-4">
-                    <label class="block text-xs text-surface-400 mb-1.5">Or upload a .torrent file</label>
-                    <label class="flex items-center gap-3 cursor-pointer">
-                        <span class="bg-surface-700 hover:bg-surface-600 text-white text-sm px-3 py-2 rounded-lg border border-white/10 transition">Choose file</span>
-                        <span class="text-sm text-surface-400 truncate" x-text="manualAddFile ? manualAddFile.name : 'No file chosen'"></span>
-                        <input type="file" accept=".torrent" x-ref="torrentFileInput"
-                               class="hidden"
-                               @change="manualAddFile = $event.target.files[0]; manualAddInput = ''">
-                    </label>
-                    <button x-show="manualAddFile" @click="manualAddFile = null; $refs.torrentFileInput.value = ''" class="mt-1 text-xs text-red-400 hover:text-red-300 transition">✕ Remove file</button>
-                </div>
-
-                <p x-show="manualAddError" class="text-red-400 text-sm mb-3" x-text="manualAddError"></p>
-                <p x-show="manualAddSuccess" class="text-emerald-400 text-sm mb-3" x-text="manualAddSuccess"></p>
-
-                <div class="flex justify-end gap-2 mt-2">
-                    <button @click="manualAdd()"
-                            :disabled="manualAddLoading || (!manualAddInput.trim() && !manualAddFile)"
-                            class="flex items-center gap-2 bg-brand-600 hover:bg-brand-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50">
-                        <span x-show="manualAddLoading" class="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>
-                        Add
+                <!-- Tab switcher -->
+                <div class="flex mx-5 mb-4 p-0.5 rounded-lg bg-surface-900/60 border border-white/5">
+                    <button @click="manualAddTab = 'magnet'; manualAddFile = null; manualAddError = ''"
+                            :class="manualAddTab === 'magnet' ? 'bg-surface-700 text-white shadow-sm' : 'text-surface-400 hover:text-surface-200'"
+                            class="flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-sm font-medium transition">
+                        <span x-html="icon('link', 'w-4 h-4')"></span>
+                        Magnet
                     </button>
-                    <button @click="closeManualAddModal()" class="bg-surface-700 hover:bg-surface-600 text-surface-200 px-4 py-2 rounded-lg text-sm transition">Close</button>
+                    <button @click="manualAddTab = 'file'; manualAddInput = ''; manualAddError = ''"
+                            :class="manualAddTab === 'file' ? 'bg-surface-700 text-white shadow-sm' : 'text-surface-400 hover:text-surface-200'"
+                            class="flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-sm font-medium transition">
+                        <span x-html="icon('download', 'w-4 h-4')"></span>
+                        .torrent file
+                    </button>
+                </div>
+
+                <div class="px-5 pb-5">
+                    <!-- Magnet tab -->
+                    <div x-show="manualAddTab === 'magnet'">
+                        <input type="text"
+                               x-model="manualAddInput"
+                               @keyup.enter="manualAdd()"
+                               x-effect="manualAddTab === 'magnet' && $nextTick(() => $el.focus())"
+                               class="field font-mono text-sm"
+                               placeholder="magnet:?xt=urn:btih:…">
+                        <p class="text-[11px] text-surface-500 mt-2">Paste a magnet link or direct .torrent URL and press Enter.</p>
+                    </div>
+
+                    <!-- File tab — tap to pick, auto-submits immediately -->
+                    <div x-show="manualAddTab === 'file'">
+                        <label class="flex flex-col items-center justify-center gap-3 w-full h-32 rounded-lg border-2 border-dashed border-white/10 hover:border-brand-500/50 hover:bg-brand-500/5 transition cursor-pointer">
+                            <template x-if="!manualAddLoading">
+                                <div class="flex flex-col items-center gap-2 text-surface-400">
+                                    <span x-html="icon('download', 'w-7 h-7')"></span>
+                                    <span class="text-sm">Tap to select a <strong class="text-surface-200">.torrent</strong> file</span>
+                                    <span class="text-[11px] text-surface-500">Uploads and adds immediately</span>
+                                </div>
+                            </template>
+                            <template x-if="manualAddLoading">
+                                <div class="flex flex-col items-center gap-2 text-brand-400">
+                                    <span class="animate-spin border-2 border-brand-400 border-t-transparent rounded-full w-7 h-7"></span>
+                                    <span class="text-sm">Adding torrent…</span>
+                                </div>
+                            </template>
+                            <input type="file" accept=".torrent" x-ref="torrentFileInput"
+                                   class="hidden"
+                                   @change="manualAddFileSelected($event)">
+                        </label>
+                    </div>
+
+                    <!-- Feedback -->
+                    <p x-show="manualAddError" class="text-red-400 text-sm mt-3" x-text="manualAddError"></p>
+                    <p x-show="manualAddSuccess" class="text-emerald-400 text-sm mt-3 flex items-center gap-2">
+                        <span x-html="icon('checkCircle', 'w-4 h-4')"></span>
+                        <span x-text="manualAddSuccess"></span>
+                    </p>
+
+                    <!-- Action row (magnet tab only — file tab auto-submits) -->
+                    <div x-show="manualAddTab === 'magnet'" class="flex gap-2 mt-4">
+                        <button @click="manualAdd()"
+                                :disabled="manualAddLoading || !manualAddInput.trim()"
+                                class="flex-1 flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-500 text-white py-2 rounded-lg text-sm font-medium transition disabled:opacity-50">
+                            <span x-show="manualAddLoading" class="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>
+                            <span x-show="!manualAddLoading" x-html="icon('plus', 'w-4 h-4')"></span>
+                            Add
+                        </button>
+                        <button @click="closeManualAddModal()" class="px-4 py-2 rounded-lg text-sm bg-surface-700/60 hover:bg-surface-700 text-surface-300 transition">Cancel</button>
+                    </div>
+                    <div x-show="manualAddTab === 'file' && (manualAddSuccess || manualAddError)" class="mt-4">
+                        <button @click="closeManualAddModal()" class="w-full py-2 rounded-lg text-sm bg-surface-700/60 hover:bg-surface-700 text-surface-300 transition">Close</button>
+                    </div>
                 </div>
             </div>
         </div>
