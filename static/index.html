@@ -130,6 +130,7 @@
       keyboard: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>',
       history:  '<path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2m-3 8a9 9 0 1 0-8.72-6.75M3 4v4h4"/>',
       link:     '<path stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+      grid:     '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
     };
 
     function icon(name, cls) {
@@ -1408,60 +1409,55 @@
         <div x-show="!loadingSearch && results.length">
 
             <!-- Toolbar -->
-            <div class="flex flex-wrap items-center gap-3 mb-5">
-                <div>
-                    <h2 class="text-lg font-semibold text-white">
+            <!-- Results toolbar: row-1 count + icon buttons, row-2 filter input + sort (full-width on mobile) -->
+            <div class="mb-5 space-y-2">
+                <!-- Row 1: count left, icon buttons right -->
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-semibold text-white flex-1">
                         <span x-text="filteredResults().length"></span>
-                        <span class="text-surface-400 font-normal text-sm">
-                            of <span x-text="results.length"></span> results
-                        </span>
+                        <span class="text-surface-400 font-normal"> of <span x-text="results.length"></span> results</span>
                     </h2>
+
+                    <span x-show="!hasSwarmData() && results.length > 1"
+                          class="text-[10px] text-surface-500 flex items-center gap-1 hidden sm:flex"
+                          title="Indexer returns no seeder/leecher data">
+                        <span x-html="icon('warning', 'w-3 h-3')"></span>
+                        no swarm data
+                    </span>
+
+                    <!-- Layout toggle: list icon = currently list (click for grid); grid icon = currently grid (click for list) -->
+                    <button @click="toggleLayout()"
+                            :title="useListLayout ? 'Switch to poster grid' : 'Switch to list view'"
+                            class="p-2 rounded-lg bg-surface-800/60 text-surface-300 hover:text-white border border-white/10 transition">
+                        <span x-show="useListLayout" x-html="icon('grid', 'w-4 h-4')"></span>
+                        <span x-show="!useListLayout" x-html="icon('list', 'w-4 h-4')"></span>
+                    </button>
+
+                    <button @click="showFilters = !showFilters"
+                            :class="showFilters || minSeeders > 0 || selectedTrackers.length > 0 ? 'bg-brand-600 text-white border-brand-500' : 'bg-surface-800/60 text-surface-300 hover:text-white border-white/10'"
+                            class="p-2 rounded-lg border transition"
+                            title="Filters">
+                        <span x-html="icon('filter', 'w-4 h-4')"></span>
+                    </button>
+
+                    <button x-show="manualAddEnabled" @click="openManualAddModal()"
+                            class="p-2 rounded-lg bg-brand-700/60 hover:bg-brand-600 text-brand-200 hover:text-white border border-brand-500/30 transition"
+                            title="Add torrent manually">
+                        <span x-html="icon('plus', 'w-4 h-4')"></span>
+                    </button>
                 </div>
 
-                <div class="hidden sm:block flex-1"></div>
-
-                <!-- Full width on narrow screens: a fixed min-width here can
-                     exceed the viewport once font metrics vary, pushing the
-                     whole grid wider than the page. -->
-                <input type="text" x-model="resultFilter" placeholder="Filter these results..."
-                       class="field w-full sm:!w-auto sm:min-w-[12rem] !py-1.5 text-sm">
-
-                <span x-show="!hasSwarmData() && results.length > 1"
-                      class="text-[11px] text-surface-500 flex items-center gap-1"
-                      title="AudiobookBay does not publish seeder/leecher counts, so Jackett returns the same placeholder for every release. Swarm figures are shown for indexers that report real data.">
-                    <span x-html="icon('warning', 'w-3.5 h-3.5')"></span>
-                    no seed/leech data from this indexer
-                </span>
-
-                <select x-model="sortBy" class="field !w-auto min-w-0 !py-1.5 text-sm">
-                    <option value="seeders" x-show="hasSwarmData()">Most seeders</option>
-                    <option value="sizeDesc">Largest first</option>
-                    <option value="sizeAsc">Smallest first</option>
-                    <option value="newest">Newest first</option>
-                </select>
-
-                <button @click="showFilters = !showFilters"
-                        :class="showFilters || minSeeders > 0 || selectedTrackers.length > 0 ? 'bg-brand-600 text-white' : 'bg-surface-800/60 text-surface-300 hover:text-white'"
-                        class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm border border-white/10 transition">
-                    <span x-html="icon('filter', 'w-4 h-4')"></span>
-                    Filters
-                </button>
-
-                <!-- Layout toggle -->
-                <button @click="toggleLayout()"
-                        :title="useListLayout ? 'Switch to poster grid' : 'Switch to list view'"
-                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm bg-surface-800/60 text-surface-300 hover:text-white border border-white/10 transition">
-                    <span x-show="useListLayout" x-html="icon('list', 'w-4 h-4')"></span>
-                    <span x-show="!useListLayout" x-html="icon('filter', 'w-4 h-4')"></span>
-                </button>
-
-                <button x-show="manualAddEnabled" @click="openManualAddModal()"
-                        class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm bg-brand-700/60 hover:bg-brand-600 text-brand-200 hover:text-white border border-brand-500/30 transition"
-                        title="Add torrent manually">
-                    <span x-html="icon('plus', 'w-4 h-4')"></span>
-                    <span class="hidden sm:inline">Add</span>
-                </button>
-
+                <!-- Row 2: filter text + sort, both full-width on mobile -->
+                <div class="flex gap-2">
+                    <input type="text" x-model="resultFilter" placeholder="Filter results..."
+                           class="field flex-1 !py-1.5 text-sm min-w-0">
+                    <select x-model="sortBy" class="field !w-auto !py-1.5 text-sm shrink-0">
+                        <option value="seeders" x-show="hasSwarmData()">Seeders</option>
+                        <option value="sizeDesc">Largest</option>
+                        <option value="sizeAsc">Smallest</option>
+                        <option value="newest">Newest</option>
+                    </select>
+                </div>
             </div>
 
             <!-- Filter drawer -->
