@@ -1096,8 +1096,8 @@
             <div class="space-y-3">
                 <template x-for="[key, schema] in getConfigsByGroup('jackett')" :key="key">
                     <div>
-                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label"></label>
-                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :placeholder="schema.has_value ? '(configured)' : ''">
+                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label + (schema.readonly ? ' (env-only)' : '')"></label>
+                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :class="schema.readonly ? 'opacity-50 cursor-not-allowed' : ''" :disabled="schema.readonly" :placeholder="schema.has_value ? '(configured)' : ''">
                     </div>
                 </template>
             </div>
@@ -1123,8 +1123,8 @@
                 </div>
                 <template x-for="[key, schema] in getConfigsByGroup('torrent').filter(([k]) => k !== 'torrent_client_type')" :key="key">
                     <div>
-                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label"></label>
-                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white">
+                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label + (schema.readonly ? ' (env-only)' : '')"></label>
+                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :class="schema.readonly ? 'opacity-50 cursor-not-allowed' : ''" :disabled="schema.readonly">
                     </div>
                 </template>
             </div>
@@ -1135,8 +1135,8 @@
             <div class="space-y-3">
                 <template x-for="[key, schema] in getConfigsByGroup('transmission')" :key="key">
                     <div>
-                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label"></label>
-                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :placeholder="schema.has_value ? '(configured)' : ''">
+                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label + (schema.readonly ? ' (env-only)' : '')"></label>
+                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :class="schema.readonly ? 'opacity-50 cursor-not-allowed' : ''" :disabled="schema.readonly" :placeholder="schema.has_value ? '(configured)' : ''">
                     </div>
                 </template>
             </div>
@@ -1147,8 +1147,8 @@
             <div class="space-y-3">
                 <template x-for="[key, schema] in getConfigsByGroup('qbittorrent')" :key="key">
                     <div>
-                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label"></label>
-                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :placeholder="schema.has_value ? '(configured)' : ''">
+                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label + (schema.readonly ? ' (env-only)' : '')"></label>
+                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :class="schema.readonly ? 'opacity-50 cursor-not-allowed' : ''" :disabled="schema.readonly" :placeholder="schema.has_value ? '(configured)' : ''">
                     </div>
                 </template>
             </div>
@@ -1159,8 +1159,8 @@
             <div class="space-y-3">
                 <template x-for="[key, schema] in getConfigsByGroup('decypharr')" :key="key">
                     <div>
-                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label"></label>
-                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :placeholder="schema.has_value ? '(configured)' : ''">
+                        <label class="block text-sm text-gray-400 mb-1" x-text="schema.label + (schema.readonly ? ' (env-only)' : '')"></label>
+                        <input :type="schema.sensitive ? 'password' : 'text'" x-model="appConfig[key]" class="w-full p-2 rounded bg-gray-600 text-white" :class="schema.readonly ? 'opacity-50 cursor-not-allowed' : ''" :disabled="schema.readonly" :placeholder="schema.has_value ? '(configured)' : ''">
                     </div>
                 </template>
             </div>

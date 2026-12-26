@@ -589,6 +589,7 @@ def get_app_config(user: User = Depends(validate_admin)):
             "group": s.get("group", "app"),
             "sensitive": is_sensitive,
             "options": s.get("options"),
+            "readonly": s.get("readonly", False),
         }
     return result
 
@@ -600,6 +601,8 @@ def save_app_config(update: AppConfigUpdate, user: User = Depends(validate_admin
         if key not in CONFIG_SCHEMA:
             continue
         if CONFIG_SCHEMA[key].get("sensitive") and value == "********":
+            continue
+        if CONFIG_SCHEMA[key].get("readonly"):
             continue
         set_config(key, value)
         saved_keys.append(key)

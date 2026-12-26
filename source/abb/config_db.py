@@ -89,7 +89,7 @@ CONFIG_SCHEMA = {
     "decypharr_url": {"env": "DECYPHARR_URL", "default": "", "type": str, "label": "Decypharr URL", "group": "decypharr", "sensitive": False},
     "decypharr_api_key": {"env": "DECYPHARR_API_KEY", "default": "", "type": str, "label": "Decypharr API Key", "group": "decypharr", "sensitive": True},
     
-    "label": {"env": "LABEL", "default": "audiobook", "type": str, "label": "Torrent Label", "group": "torrent", "sensitive": False},
+    "label": {"env": "LABEL", "default": "audiobook", "type": str, "label": "Torrent Label", "group": "torrent", "sensitive": False, "readonly": True},
     "delete_after_days": {"env": "DELETE_AFTER_DAYS", "default": 36500, "type": int, "label": "Delete After Days", "group": "cleanup", "sensitive": False},
     "strictly_delete_after_days": {"env": "STRICTLY_DELETE_AFTER_DAYS", "default": 36500, "type": int, "label": "Force Delete After Days", "group": "cleanup", "sensitive": False},
     "pause_stale_after_days": {"env": "PAUSE_STALE_AFTER_DAYS", "default": 30, "type": int, "label": "Pause Stale After Days", "group": "cleanup", "sensitive": False},
