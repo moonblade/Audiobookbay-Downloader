@@ -1510,7 +1510,7 @@
                     </button>
 
                     <button @click="showFilters = !showFilters"
-                            :class="showFilters || minSeeders > 0 || formatFilter || vipOnly || freeleechOnly ? 'bg-brand-600 text-white border-brand-500' : 'bg-surface-800/60 text-surface-300 hover:text-white border-white/10'"
+                            :class="showFilters || formatFilter || vipOnly || freeleechOnly ? 'bg-brand-600 text-white border-brand-500' : 'bg-surface-800/60 text-surface-300 hover:text-white border-white/10'"
                             class="p-2 rounded-lg border transition"
                             title="Filters">
                         <span x-html="icon('filter', 'w-4 h-4')"></span>
@@ -1575,16 +1575,7 @@
                     </button>
                 </div>
 
-                <!-- Seeders slider -->
-                <div x-show="hasSwarmData()">
-                    <label class="block text-[11px] uppercase tracking-wide text-surface-500 font-medium mb-2">
-                        Min seeders: <span class="text-brand-300 font-semibold" x-text="minSeeders"></span>
-                    </label>
-                    <input type="range" min="0" :max="Math.max(10, maxSeeders())" x-model.number="minSeeders"
-                           class="w-full max-w-md accent-brand-500">
-                </div>
-
-                <button @click="minSeeders = 0; resultFilter = ''; formatFilter = ''; vipOnly = false; freeleechOnly = false; selectedTrackers = []; localStorage.removeItem('abb_selected_trackers')"
+                <button @click="formatFilter = ''; vipOnly = false; freeleechOnly = false; selectedTrackers = []; localStorage.removeItem('abb_selected_trackers')"
                         class="text-xs text-surface-400 hover:text-white transition">Reset all filters</button>
             </div>
 
@@ -1752,7 +1743,7 @@
             </div>
 
             <p x-show="filteredResults().length === 0" class="text-center text-surface-400 py-12 text-sm">
-                Every result was filtered out. <button @click="minSeeders = 0; resultFilter = ''; formatFilter = ''; vipOnly = false; freeleechOnly = false" class="text-brand-400 hover:underline">Reset filters</button>
+                Every result was filtered out. <button @click="resultFilter = ''; formatFilter = ''; vipOnly = false; freeleechOnly = false" class="text-brand-400 hover:underline">Reset filters</button>
             </p>
         </div>
 
