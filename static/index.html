@@ -1131,7 +1131,7 @@
             <div class="flex items-center gap-3 sm:gap-6 h-16">
 
                 <div class="flex items-center gap-2.5 shrink-0">
-                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white shadow-lg shadow-brand-900/50">
+                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white shadow-md shadow-black/30">
                         <span x-html="icon('book', 'w-5 h-5')"></span>
                     </div>
                     <span class="font-semibold text-white hidden sm:block truncate max-w-[12rem]" x-text="title"></span>
@@ -1149,7 +1149,7 @@
                                @keydown.enter="activeTab = 'search'; search()"
                                @keydown.escape="showHistory = false"
                                autocomplete="off"
-                               class="w-full pl-9 pr-16 py-2 rounded-lg bg-surface-900/70 border border-white/10 text-sm text-white placeholder-surface-500 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
+                               class="w-full pl-9 pr-16 py-2 rounded-lg bg-surface-900/70 border border-white/10 text-sm text-white placeholder-surface-400 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
                                placeholder="Search audiobooks...">
                         <kbd class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-surface-500 border border-white/10 rounded px-1.5 py-0.5 hidden sm:block">/</kbd>
                     </div>
@@ -1176,7 +1176,7 @@
                 <nav class="hidden sm:flex items-center gap-1 shrink-0">
                     <template x-for="tab in tabs()" :key="tab.id">
                         <button @click="switchTab(tab.id)"
-                                :class="activeTab === tab.id ? 'bg-brand-600 text-white shadow-lg shadow-brand-900/40' : 'text-surface-400 hover:text-white hover:bg-white/5'"
+                                :class="activeTab === tab.id ? 'bg-brand-600 text-white' : 'text-surface-400 hover:text-white hover:bg-white/5'"
                                 class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition">
                             <span x-html="icon(tab.icon, 'w-4 h-4')"></span>
                             <span class="hidden lg:block" x-text="tab.label"></span>
@@ -1193,7 +1193,7 @@
                        title="Log out"
                        class="text-surface-500 hover:text-white transition p-1.5 rounded-lg hover:bg-white/5"
                        x-html="icon('logout', 'w-4 h-4')"></a>
-                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-brand-400 to-brand-700 flex items-center justify-center text-xs font-semibold text-white ring-2 ring-white/10"
+                    <div class="w-8 h-8 rounded-full bg-brand-600 flex items-center justify-center text-xs font-semibold text-white ring-2 ring-white/10"
                          :title="role === 'admin' ? 'Administrator' : 'User'"
                          x-text="(username || role || '?').charAt(0).toUpperCase()"></div>
                 </div>
@@ -1249,9 +1249,11 @@
 
         <!-- Empty state before first search -->
         <div x-show="!loadingSearch && !results.length && !searchComplete" class="text-center py-20">
-            <div class="w-16 h-16 mx-auto rounded-2xl bg-surface-800/60 border border-white/5 flex items-center justify-center text-surface-500 mb-4"
-                 x-html="icon('search', 'w-7 h-7')"></div>
-            <h2 class="text-lg font-semibold text-white mb-1">Find your next listen</h2>
+            <div class="flex items-center justify-center gap-3 mb-2">
+                <div class="w-8 h-8 rounded-lg bg-surface-800/60 border border-white/5 flex items-center justify-center text-surface-500 shrink-0"
+                     x-html="icon('search', 'w-5 h-5')"></div>
+                <h2 class="text-lg font-semibold text-white">Find your next listen</h2>
+            </div>
             <p class="text-sm text-surface-400 max-w-md mx-auto">
                 Search AudiobookBay by title or author. Press <kbd class="border border-white/10 rounded px-1.5 py-0.5 text-xs">/</kbd> anywhere to jump to the search box.
             </p>
@@ -1846,7 +1848,7 @@
         <!-- Unsaved changes bar -->
         <div x-show="hasUnsavedChanges()" x-transition
              class="fixed bottom-16 sm:bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 z-40 panel !bg-surface-900/95 shadow-2xl p-3 flex items-center gap-3">
-            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
             <span class="text-sm text-surface-200 flex-1">You have unsaved changes</span>
             <button @click="discardConfigChanges()" class="text-sm text-surface-400 hover:text-white px-3 py-1.5 transition">Discard</button>
             <button @click="saveAppConfig()" :disabled="loadingConfig"
