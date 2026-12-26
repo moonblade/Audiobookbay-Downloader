@@ -21,13 +21,21 @@ A modern web application for searching and downloading audiobooks from Audiobook
 
 ## Screenshots
 
-![Search Interface](https://i.imgur.com/mwuvB5z.png)
+### Search — tracker filter + list layout (auto-selected when indexer has no cover art)
 
-![Download Management](static/status-page-category-button.png)
+![Search desktop](static/screenshot-search.png)
 
-### Settings Page
+![Search results list](static/screenshot-results-list.png)
 
-![Settings Page](static/settings-page.png)
+### Download status
+
+![Status tab](static/screenshot-status.png)
+
+### Mobile
+
+| Search + tracker pills | Results |
+|---|---|
+| ![Mobile search](static/screenshot-mobile-search.png) | ![Mobile results](static/screenshot-mobile-results.png) |
 
 ## Quick Start (Docker)
 
@@ -51,21 +59,9 @@ docker compose -f example/docker-compose.full.yml up -d
 - **qBittorrent stack** (no VPN): `example/docker-compose-qbittorrent.yml`
 - **qBittorrent + VPN**: `example/docker-compose-qbittorrent-vpn.yml`
 
-### Goodreads Integration
-
-![Goodreads Configuration](static/goodreads-config.png)
-
-![Goodreads Validated](static/goodreads-validated.png)
-
-![Search with Goodreads Tab](static/search-with-goodreads-tab.png)
-
 ### qBittorrent Category Management
 
-![Status Page with Set Category Button](static/status-page-category-button.png)
-
 ![Set Category Modal](static/category-modal-open.png)
-
-![Category Set Successfully](static/category-set-success.png)
 
 ## Environment Variables
 
