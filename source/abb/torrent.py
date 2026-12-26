@@ -180,9 +180,11 @@ class TransmissionClient(TorrentClientInterface):
         for torrent in torrents:
             # Filter by label and user permissions
             torrent_labels = torrent.get("labels", [])
-            if (LABEL not in torrent_labels or 
-                (user.id not in torrent_labels and user.role != "admin")):
-                continue
+            # Admins see all torrents regardless of label — existing torrents
+            # added before the label system have no labels at all.
+            if user.role != "admin":
+                if LABEL not in torrent_labels or user.id not in torrent_labels:
+                    continue
 
             # Process torrent data
             status = self._get_torrent_status(torrent["status"])
