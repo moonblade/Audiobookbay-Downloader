@@ -198,7 +198,7 @@
     resultFilter: '',
     formatFilter: '',   // e.g. 'M4B', 'EPUB', 'MP3' — empty = all
     vipOnly: false,
-    freeleechOnly: false,
+
     showFilters: false,
 
     searchHistory: [],
@@ -380,9 +380,6 @@
     // "[VIP]" anywhere in title
     isVip(result) { return /\[VIP\]/i.test(result.Title || ''); },
 
-    // DownloadVolumeFactor === 0 means free-leech
-    isFreeleech(result) { return (result.DownloadVolumeFactor ?? 1) === 0; },
-
     // Distinct formats present in current result set (for filter chips)
     availableFormats() {
         const seen = new Set();
@@ -403,8 +400,6 @@
     },
 
     hasVipResults() { return this.results.some(r => this.isVip(r)); },
-    hasFreeleechResults() { return this.results.some(r => this.isFreeleech(r)); },
-
     filteredResults() {
         let out = [...this.results];
 
@@ -421,10 +416,6 @@
         if (this.vipOnly) {
             out = out.filter(r => this.isVip(r));
         }
-        if (this.freeleechOnly) {
-            out = out.filter(r => this.isFreeleech(r));
-        }
-
         const sorters = {
             seeders: (a, b) => (b.Seeders ?? 0) - (a.Seeders ?? 0),
             sizeDesc: (a, b) => (b.Size ?? 0) - (a.Size ?? 0),
@@ -1520,7 +1511,7 @@
                     </button>
 
                     <button @click="showFilters = !showFilters"
-                            :class="showFilters || formatFilter || vipOnly || freeleechOnly ? 'bg-brand-600 text-white border-brand-500' : 'bg-surface-800/60 text-surface-300 hover:text-white border-white/10'"
+                            :class="showFilters || formatFilter || vipOnly ? 'bg-brand-600 text-white border-brand-500' : 'bg-surface-800/60 text-surface-300 hover:text-white border-white/10'"
                             class="p-2 rounded-lg border transition"
                             title="Filters">
                         <span x-html="icon('filter', 'w-4 h-4')"></span>
@@ -1577,15 +1568,10 @@
                             class="text-xs px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
                         <span class="text-amber-400">&#9733;</span> VIP only
                     </button>
-                    <button x-show="hasFreeleechResults()"
-                            @click="freeleechOnly = !freeleechOnly"
-                            :class="freeleechOnly ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50' : 'text-surface-400 hover:text-surface-200 hover:bg-white/5'"
-                            class="text-xs px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5">
-                        <span x-html="icon('download', 'w-3 h-3')"></span> Free leech
-                    </button>
+
                 </div>
 
-                <button @click="formatFilter = ''; vipOnly = false; freeleechOnly = false; selectedTrackers = []; localStorage.removeItem('abb_selected_trackers')"
+                <button @click="formatFilter = ''; vipOnly = false; selectedTrackers = []; localStorage.removeItem('abb_selected_trackers')"
                         class="text-xs text-surface-400 hover:text-white transition">Reset all filters</button>
             </div>
 
@@ -1646,8 +1632,6 @@
                                       class="text-[10px] px-1.5 py-0.5 rounded font-medium bg-surface-700/60 text-surface-300"></span>
                                 <span x-show="isVip(result)"
                                       class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-amber-500/20 text-amber-300">&#9733; VIP</span>
-                                <span x-show="isFreeleech(result)"
-                                      class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-emerald-500/20 text-emerald-300">FREE</span>
                             </div>
                             <a :href="detailsUrl(result) || undefined"
                                :target="detailsUrl(result) ? '_blank' : undefined"
@@ -1712,8 +1696,6 @@
                                       class="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-medium bg-surface-700/60 text-surface-300"></span>
                                 <span x-show="isVip(result)"
                                       class="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-semibold bg-amber-500/20 text-amber-300">&#9733; VIP</span>
-                                <span x-show="isFreeleech(result)"
-                                      class="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-semibold bg-emerald-500/20 text-emerald-300">FREE</span>
                                 <span x-show="isAlreadyAdded(result)"
                                       class="shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">
                                     <span x-html="icon('check', 'w-3 h-3')"></span> In library
@@ -1753,7 +1735,7 @@
             </div>
 
             <p x-show="filteredResults().length === 0" class="text-center text-surface-400 py-12 text-sm">
-                Every result was filtered out. <button @click="resultFilter = ''; formatFilter = ''; vipOnly = false; freeleechOnly = false" class="text-brand-400 hover:underline">Reset filters</button>
+                Every result was filtered out. <button @click="resultFilter = ''; formatFilter = ''; vipOnly = false" class="text-brand-400 hover:underline">Reset filters</button>
             </p>
         </div>
 
