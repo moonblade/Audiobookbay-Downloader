@@ -1364,9 +1364,9 @@
                             </div>
                         </div>
 
-                        <span class="absolute text-surface-400 pointer-events-none"
-                              :class="trackerFilterEnabled && trackers.length > 1 ? 'left-[calc(var(--source-w,0px)+0.75rem)]' : 'left-3'"
-                              style="top:50%;transform:translateY(-50%)"
+                        <!-- Search icon: only when no source picker is visible -->
+                        <span x-show="!(trackerFilterEnabled && trackers.length > 1)"
+                              class="absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 pointer-events-none"
                               x-html="icon('search', 'w-4 h-4')"></span>
                         <input type="text"
                                x-ref="searchInput"
@@ -1376,7 +1376,7 @@
                                @keydown.enter="activeTab = 'search'; search()"
                                @keydown.escape="showHistory = false"
                                autocomplete="off"
-                               :class="trackerFilterEnabled && trackers.length > 1 ? 'rounded-l-none pl-9' : 'pl-9'"
+                               :class="trackerFilterEnabled && trackers.length > 1 ? 'rounded-l-none pl-3' : 'pl-9'"
                                class="w-full pr-16 py-2 h-9 rounded-lg bg-surface-900/70 border border-white/10 text-sm text-white placeholder-surface-300 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
                                placeholder="Search audiobooks...">
                         <kbd class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-surface-500 border border-white/10 rounded px-1.5 py-0.5 hidden sm:block">/</kbd>
